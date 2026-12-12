@@ -68,6 +68,6 @@ modules/app/                  Main（ページ切替）, grid/, monaco/（Facade
 web/                          index.html, main.js（npmとScala.jsの接点）, probes.js（計測フック）, monaco-env.js（Worker）, style.css（Tailwind）
 vite.config.js                vite-plugin-scalajs + @tailwindcss/vite
 e2e/                          Playwright: datagrid, monaco, lifecycle, smoke, perf（PERF=1のときだけ）
-.github/workflows/ci.yml      単体テスト → ビルド → E2E。Firefox/WebKitは別ジョブ（失敗してもビルドは通す）
+.github/workflows/ci.yml      単体テスト → ビルド → E2E。Firefox/WebKitは別ジョブ（失敗してもビルドは通す）→ main なら GitHub Pages へデプロイ
 docs/                         results.md（結果と発見）, decisions.md（設計判断）
 ```

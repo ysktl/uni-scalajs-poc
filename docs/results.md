@@ -3,7 +3,7 @@
 - 日付: 2026-12-12
 - Scala 3.9.0 / Scala.js 1.23.0 / sbt 2.1.2 / Uni 2026.12.1 / JDK 25.0.5.1
 - Node.js 26.14.0 / Vite 8.4.2 / Tailwind CSS 4.3.5 / Monaco 0.58.0 / Playwright 1.66.0
-- ブラウザ: Chromium (Playwright 同梱), Firefox (同)。WebKit は未検証（後述）
+- ブラウザ: Chromium (Playwright 同梱), Firefox (同)。WebKit は CI（GitHub Actions, Ubuntu）でのみ検証（後述）
 - OS: Linux 6.18 (WSL2)。CI は GitHub Actions で実行している（sbt 2 は CI では `--server` で動かす。thin client だとサーバー起動がタイムアウトし、`sbt print` の出力に制御文字が混ざる）
 
 数値はこの WSL2 環境で1回ずつ測ったもの。絶対値より、行数・方式による差と増え方を見てほしい。
@@ -15,7 +15,7 @@
 | 1 | DataGrid | uni-ui の仮想化 `DataTable` は 100k 行でも全操作が約115ms以内、スクロールは60fps。全行を DOM に置く方式は 50k 行から実用外 | 4 |
 | 2 | Monaco | 表示・双方向同期・診断マーカー・再マウント・破棄まで動作。facade は約90行。ただし onMount の順序問題（発見2）への対処が必要 | 4 |
 | 3 | Rx ライフサイクル | uni-dom が管理する購読は数千回の mount/unmount でも残らない。**同じタスク内で mount→unmount すると `onMount` が `beforeUnmount` の後に呼ばれ、onMount で確保したものがリークする** | 3 |
-| 4 | Playwright + CI | ローカルで Chromium 27件×5回 = 135件、失敗0（2.1分）。Firefox も全件成功。sbt-uni-playwright で Scala のコンポーネントテストもブラウザで動く | 4（CI 実機は未確認） |
+| 4 | Playwright + CI | ローカルで Chromium 27件×5回 = 135件、失敗0（2.1分）。Firefox も全件成功。sbt-uni-playwright で Scala のコンポーネントテストもブラウザで動く | 4（GitHub Actions で Chromium/Firefox/WebKit 全件成功） |
 | 5 | Vite / Tailwind | 公式プラグインで独自スクリプトなしに統合できた。Tailwind が Scala ソースを走査。Scala 変更は約2秒でページ再読込（HMR ではない） | 4 |
 
 重み付け合計（25/20/25/15/15）: 3.75。ライフサイクルの問題は回避策が明確で、局所的に対処できる。そのため「**条件付きで採用可能**」と判断する。条件は下の「採用判断」に書いた。
@@ -189,7 +189,7 @@ Rx の切り替え・`renderTo`+`cancel` のどちらでも、次の結果だっ
 ### 結果
 - Chromium: 27件 × 5回 = 135件、失敗0、flaky 0、所要2.1分
 - Firefox: 27件すべて成功（38秒）
-- WebKit: この環境では起動できなかった（`libevent-2.1-7t64` などの OS ライブラリが足りず、入れるには sudo が必要）。CI では `--with-deps` で入る想定だが、**未確認**
+- WebKit: この環境では起動できなかった（`libevent-2.1-7t64` などの OS ライブラリが足りず、入れるには sudo が必要）。CI では `--with-deps` で入り、全件成功した。ただし Playwright の WebKit は Linux でも Mac の UA を名乗るため、Monaco は修飾キーを ⌘ とみなす。`ControlOrMeta+A` は Linux では Ctrl を送るので全選択にならず、テストでは UA から修飾キーを選んでいる
 - `sbt app/test`: 約22秒（Java 版 Playwright がブラウザを自動で取得する。Node.js 版とはブラウザのキャッシュが別）
 
 ### 問題点
@@ -197,7 +197,7 @@ Rx の切り替え・`renderTo`+`cancel` のどちらでも、次の結果だっ
 - `--repeat-each=5` では flaky は出なかったが、CI での長期的な flaky 率は未計測
 - Monaco 内のテキストは `.view-lines` の `innerText` で読む。この方法は Monaco の内部 DOM 構造に依存している（ノーブレークスペースの置換も必要）
 
-### 採用判断: 採用可能（CI での実行確認が残っている）
+### 採用判断: 採用可能
 
 ---
 
@@ -236,7 +236,7 @@ Rx の切り替え・`renderTo`+`cancel` のどちらでも、次の結果だっ
 1. 大きな一覧には uni-ui の `DataTable`/`VirtualList` を使い、行が共有 `RxVar` を購読する書き方をしない（発見1）
 2. `onMount` で何かを確保する部品は、必ずアンマウント済みかどうかをガードする（発見2）。Uni に順序の保証を求めて issue を出す
 3. `renderTo` で手動マウントした場合、ノードの除去は呼び出し側で行う（発見3）
-4. CI（GitHub Actions）での実行と、WebKit での確認を済ませる
+4. CI では sbt を `--server` で動かす（sbt 2 の thin client はランナー上でサーバー起動がタイムアウトし、`sbt print` の出力に制御文字が混ざる）
 
 強み: Scala の型で UI・状態・ドメインを一体に書ける。uni-dom は Virtual DOM なしで、変更をきちんと局所化できている。テスト・ビルドのツールが揃っている（sbt-uni-playwright、DomTestSupport）。
 
