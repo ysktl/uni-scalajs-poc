@@ -24,6 +24,25 @@
 - **型付きクエリ言語** (`query/`): `パーサ → UExpr（型なし、位置情報付き）→ 双方向型検査 → Expr[A]（GADT）→ クロージャへコンパイル`。型の等価性は `VType.same: Option[A =:= B]` で証明し、`=:=.substituteCo` で式を持ち上げます。数値リテラルは比較相手の型（`Money`/`Int`/`Double`）として、識別子は相手が列挙型なら定数として解釈します。独立した部分式のエラーはすべて報告し、位置（`Span`）はMonacoのマーカーになります。
 - **補完とハイライトもスキーマから生成**: Monacoの補完候補とMonarchトークナイザは `Field.all` と `VType.constants` から作るため、型検査器とずれません。
 
+## 開発時の制約と回避策
+
+[docs/results.md](docs/results.md) の検証結果から抽出した、開発時に守るべき制約・落とし穴と回避策です。
+
+| 領域 | 制約・落とし穴 | 発生する問題 | 開発時のルール・回避策 |
+|---|---|---|---|
+| **リスト・DataGrid** | **1万行超のリストを全行 DOM 描画しない** | 5万行以上で操作が数秒〜十数秒かかり実用外になり、ヒープも肥大化する（10万行で 390 MB）。 | 1万行超では必ず仮想化 `DataTable` / `VirtualList` を使う。 |
+| **Rx 購読設計** | **リストの各行で共有 `RxVar` を購読しない** | `RxVar` の購読解除が $O(n)$（`Vector#filterNot`）のため、大量行削除が $O(n^2)$ になり、1行更新で全行の属性が再描画される。 | 選択状態などは行データ自体に含めて（`(Item, Boolean)` 等）`each` に渡し、行側には購読を持たせない。 |
+| **リスト更新頻度** | **10万行規模の `RxVar[Vector[T]]` 丸ごと差し替えを多用しない** | DOM 変更は最小限でも、全キー照合のため 1行更新に $O(n)$（10万行で 72ms）かかる。 | 10万行級で高頻度更新が必要な場合は、差分更新の仕組みを別途検討する。 |
+| **ライフサイクル** | **同一タスク内の mount → unmount で `onMount` が遅れて呼ばれる** | `onMount` がマイクロタスク経由のため `beforeUnmount → onMount` の順になり、リスナーやタイマー、外部インスタンスがリークする。 | `onMount` で外部リソースを確保する部品は、`beforeUnmount` でフラグを立てて `onMount` 側で弾くガードを必須化する。 |
+| **手動マウント** | **`DomRenderer.renderTo` の `cancel` は DOM ノードを消さない** | 購読やリスナーは解放されるが、ホスト要素内に DOM ノードが残り続ける。 | `slot.map(...)` 等で Rx 切り替えするか、手動 `cancel` 時は呼び出し側で明示的に DOM ノードを除去する。 |
+| **外部 JS 連携** | **uni-dom 管理ノードの内部に Rx を混在させない・グローバル登録を繰り返さない** | 外部ライブラリ（Monaco 等）と DOM 更新が競合したり、再マウントのたびに言語・補完定義が重複登録されたりする。 | 外部ライブラリには空のコンテナ `<div>` だけを渡し、グローバル登録は `lazy val` で1回に制限する。 |
+| **マウント直後の参照** | **`onMount` 実行前の同期的状態読み取りに頼らない** | `onMount` が非同期（マイクロタスク）で走るため、マウント直後に外部インスタンスが存在しない。 | 初期化完了後の操作は `onMount` 内のコールバックまたは次フレーム以降に行う。 |
+| **Scala 3 型システム** | **`f"..."` 補間子が GADT の型絞り込みを認識しない** | `case TDouble => f"${v}%.2f"` のような記述がコンパイルエラーになる。 | `(v: Double)` のように局所的に型を明示してからフォーマットする。 |
+| **Rx の型変換** | **`Rx.computed` の戻り値をそのまま `each` / `DataTable` に渡せない** | `Rx.computed` は `RxState`（`RxComputed`）を返し、`Rx` ではないためコンパイルが通らない。 | コレクション描画系に渡す際は `.toRx` を明示的に呼び出す。 |
+| **ビルド・開発体験** | **Scala 変更時は HMR にならずページ全体が再読込される** | `fastLinkJS` 完了後にリロードが走り、画面上のインメモリ状態がリセットされる。また `vite` 単独では自動再ビルドされない。 | 別ターミナルで `sbt ~app/fastLinkJS` を常駐させ、開発時は状態リセット前提で進める。 |
+| **CI・テスト環境** | **CI で sbt 2 を thin client のまま実行しない / WebKit の修飾キー差** | CI ランナー上でサーバー起動がタイムアウトし、出力に制御文字が混ざる。また Linux 上の WebKit は Mac の UA を名乗る。 | CI では `sbt --server` で実行し、E2E テストのショートカットキーは UA に応じて `Meta` / `Control` を切り替える。 |
+| **依存・バンドル** | **React 資産の流用不可・初期バンドルサイズ・API 変動** | Scala.js 出力だけで gzip 371 KB になり、UI 部品は自前または薄い facade が必要。また Uni の API 変更が速い。 | 採用範囲とバージョン固定方針を決め、標準 UI 部品の不足分は初期工数に見込む。 |
+
 ## 必要なもの
 
 | ツール | 確認したバージョン |
@@ -68,6 +87,6 @@ modules/app/                  Main（ページ切替）, grid/, monaco/（Facade
 web/                          index.html, main.js（npmとScala.jsの接点）, probes.js（計測フック）, monaco-env.js（Worker）, style.css（Tailwind）
 vite.config.js                vite-plugin-scalajs + @tailwindcss/vite
 e2e/                          Playwright: datagrid, monaco, lifecycle, smoke, perf（PERF=1のときだけ）
-.github/workflows/ci.yml      単体テスト → ビルド → E2E。Firefox/WebKitは別ジョブ（失敗してもビルドは通す）→ main なら GitHub Pages へデプロイ
+.github/workflows/ci.yml      sbt 2 のディスクキャッシュと Playwright のブラウザをキャッシュ。単体テスト → ビルド → E2E。Firefox/WebKitは別ジョブ（失敗してもビルドは通す）→ main なら GitHub Pages へデプロイ
 docs/                         results.md（結果と発見）, decisions.md（設計判断）
 ```

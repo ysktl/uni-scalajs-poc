@@ -20,6 +20,15 @@ jobs:
       # sbt 2 defaults to the thin client, whose background server times out on runners and whose
       # output carries terminal escapes that break vite-plugin-scalajs's `sbt print`. Run in-process.
       - run: echo --server > .sbtopts
+      # sbt 2 keeps compile, link and test results in a content-addressed disk cache. Restoring the
+      # latest one lets a clean checkout hit it for every module whose inputs did not change.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/sbt/v2
+          key: sbt-v2-${{ github.job }}-${{ github.sha }}
+          restore-keys: |
+            sbt-v2-${{ github.job }}-
+            sbt-v2-
 
       - uses: actions/setup-node@v4
         with:
@@ -27,13 +36,17 @@ jobs:
           cache: npm
       - run: npm ci
 
-      # Browsers: Java Playwright (sbt-uni-playwright) and Node Playwright (@playwright/test) keep
-      # separate caches; install both, with the OS libraries.
+      # Java Playwright (sbt-uni-playwright) and Node Playwright (@playwright/test) pin different
+      # Chromium builds; both land in ~/.cache/ms-playwright. --with-deps still installs the OS
+      # libraries on a cache hit.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ hashFiles('package-lock.json', 'project/plugins.sbt') }}
       - run: npx playwright install --with-deps chromium
-      - run: sbt --batch uniPlaywrightInstall
 
       - name: Unit tests (domain on Node.js, components in headless Chromium)
-        run: sbt --batch domain/test app/test
+        run: sbt --batch uniPlaywrightInstall domain/test app/test
 
       - name: Production build (vite runs sbt app/fullLinkJS)
         run: npm run build
@@ -88,11 +101,25 @@ jobs:
       # sbt 2 defaults to the thin client, whose background server times out on runners and whose
       # output carries terminal escapes that break vite-plugin-scalajs's `sbt print`. Run in-process.
       - run: echo --server > .sbtopts
+      # sbt 2 keeps compile, link and test results in a content-addressed disk cache. Restoring the
+      # latest one lets a clean checkout hit it for every module whose inputs did not change.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/sbt/v2
+          key: sbt-v2-${{ github.job }}-${{ github.sha }}
+          restore-keys: |
+            sbt-v2-${{ github.job }}-
+            sbt-v2-
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
       - run: npm ci
+      # Browser binaries; --with-deps still installs the OS libraries on a cache hit.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-all-${{ hashFiles('package-lock.json', 'project/plugins.sbt') }}
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run build
       - run: npx playwright test
