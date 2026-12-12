@@ -17,6 +17,9 @@ jobs:
           java-version: 25
           cache: sbt
       - uses: sbt/setup-sbt@v1
+      # sbt 2 defaults to the thin client, whose background server times out on runners and whose
+      # output carries terminal escapes that break vite-plugin-scalajs's `sbt print`. Run in-process.
+      - run: echo --server > .sbtopts
 
       - uses: actions/setup-node@v4
         with:
@@ -82,6 +85,9 @@ jobs:
           java-version: 25
           cache: sbt
       - uses: sbt/setup-sbt@v1
+      # sbt 2 defaults to the thin client, whose background server times out on runners and whose
+      # output carries terminal escapes that break vite-plugin-scalajs's `sbt print`. Run in-process.
+      - run: echo --server > .sbtopts
       - uses: actions/setup-node@v4
         with:
           node-version: 24

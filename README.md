@@ -3,6 +3,7 @@
 [Uni](https://wvlet.org/uni/) をScala.jsフロントエンド基盤として採用できるかを判断するための技術検証リポジトリです。
 
 デモ: https://ysktl.github.io/uni-scalajs-poc/ （`main` へのpushでCIがビルド・テスト後に GitHub Pages へデプロイ）
+
 計画は [uni-scalajs-poc-plan.md](uni-scalajs-poc-plan.md)、結果と発見事項は [docs/results.md](docs/results.md)、設計判断は [docs/decisions.md](docs/decisions.md) にあります。
 
 アプリは「社員データ」を題材にした3画面構成です。

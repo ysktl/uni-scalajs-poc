@@ -4,7 +4,7 @@
 - Scala 3.9.0 / Scala.js 1.23.0 / sbt 2.1.2 / Uni 2026.12.1 / JDK 25.0.5.1
 - Node.js 26.14.0 / Vite 8.4.2 / Tailwind CSS 4.3.5 / Monaco 0.58.0 / Playwright 1.66.0
 - ブラウザ: Chromium (Playwright 同梱), Firefox (同)。WebKit は未検証（後述）
-- OS: Linux 6.18 (WSL2)。CI ワークフローは作成済みだが、GitHub 上ではまだ実行していない
+- OS: Linux 6.18 (WSL2)。CI は GitHub Actions で実行している（sbt 2 は CI では `--server` で動かす。thin client だとサーバー起動がタイムアウトし、`sbt print` の出力に制御文字が混ざる）
 
 数値はこの WSL2 環境で1回ずつ測ったもの。絶対値より、行数・方式による差と増え方を見てほしい。
 
