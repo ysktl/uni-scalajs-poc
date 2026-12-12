@@ -4,6 +4,11 @@ import { open, watchErrors } from './helpers'
 const editorText = (page: Page) =>
   page.getByTestId('monaco-host').locator('.view-lines').innerText().then((t) => t.replace(/ /g, ' '))
 
+// Monaco picks its primary modifier from the user agent, not the OS. Playwright's WebKit reports a
+// Mac UA even on Linux, where `ControlOrMeta` would send Control.
+const selectAll = async (page: Page) =>
+  page.keyboard.press((await page.evaluate(() => navigator.userAgent.includes('Macintosh'))) ? 'Meta+A' : 'Control+A')
+
 test.describe('Monaco', () => {
   let errors: string[]
   test.beforeEach(async ({ page }) => {
@@ -20,7 +25,7 @@ test.describe('Monaco', () => {
 
   test('typing reaches the Scala RxVar, and type errors become markers', async ({ page }) => {
     await page.getByTestId('monaco-host').locator('.view-lines').click()
-    await page.keyboard.press('ControlOrMeta+A')
+    await selectAll(page)
     await page.keyboard.type('age > Engineering')
     await expect(page.getByTestId('scala-text')).toHaveText('age > Engineering')
     await expect(page.getByTestId('studio-errors')).toContainText("expected Int, but 'Engineering' is a Dept")
