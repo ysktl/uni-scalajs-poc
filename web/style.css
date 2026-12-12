@@ -1,0 +1,8 @@
+/* Cascade order: Tailwind utilities win over uni-ui's `uni` layer */
+@layer theme, base, uni, components, utilities;
+@import 'tailwindcss';
+/* Copied from the uni jar by sbt-uni (uniUiCssFile) on every compile */
+@import './uni-ui.css';
+
+/* Class names live in Scala string literals: let Tailwind scan the Scala sources */
+@source '../modules/app/src/main/scala';

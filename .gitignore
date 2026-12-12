@@ -1,0 +1,9 @@
+target/
+node_modules/
+dist/
+web/uni-ui.css
+test-results/
+playwright-report/
+.bsp/
+.metals/
+.vscode/
