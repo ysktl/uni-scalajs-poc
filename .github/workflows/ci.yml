@@ -4,6 +4,12 @@ on:
   push:
   pull_request:
 
+env:
+  # `npx playwright install` deletes browsers that no installed Playwright references. Java
+  # Playwright (sbt-uni-playwright) unpacks its driver to a temp dir, so a restored browser cache
+  # would lose Java's builds and sbt would download them again.
+  PLAYWRIGHT_SKIP_BROWSER_GC: '1'
+
 jobs:
   test:
     runs-on: ubuntu-latest
